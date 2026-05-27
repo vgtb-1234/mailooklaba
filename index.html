@@ -1,0 +1,1459 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>信件製作追蹤系統</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0f1117;--surface:#181c27;--surface2:#1f2435;--border:#2a2f45;--border2:#353c58;
+  --accent:#4f8ef7;--green:#3ecf8e;--amber:#f5a623;--red:#f25f5c;--purple:#9b7ff4;
+  --text:#e8eaf0;--text2:#8890a8;--text3:#555d7a;
+  --mono:'IBM Plex Mono',monospace;--sans:'Noto Sans TC',sans-serif;
+  --r:8px;--rl:12px;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{background:var(--bg);color:var(--text);font-family:var(--sans);font-size:14px;line-height:1.6;min-height:100vh;}
+.app{display:flex;flex-direction:column;min-height:100vh;}
+.topbar{display:flex;align-items:center;gap:16px;padding:0 24px;height:56px;background:var(--surface);border-bottom:1px solid var(--border);position:sticky;top:0;z-index:100;}
+.logo{font-family:var(--mono);font-size:13px;color:var(--accent);letter-spacing:.05em;white-space:nowrap;}
+.logo span{color:var(--text2);}
+.nav{display:flex;gap:4px;margin-left:24px;}
+.nav-btn{background:none;border:none;color:var(--text2);font-family:var(--sans);font-size:13px;padding:6px 14px;border-radius:var(--r);cursor:pointer;transition:all .15s;white-space:nowrap;}
+.nav-btn:hover{color:var(--text);background:var(--surface2);}
+.nav-btn.active{color:var(--accent);background:rgba(79,142,247,.12);}
+.nav-btn.admin-only{display:none;}.nav-btn.admin-only.visible{display:inline-flex;}
+.topbar-right{margin-left:auto;display:flex;align-items:center;gap:10px;}
+.badge-count{background:var(--accent);color:#fff;font-family:var(--mono);font-size:11px;padding:2px 8px;border-radius:20px;}
+.main{flex:1;padding:24px;max-width:1440px;margin:0 auto;width:100%;}
+.page{display:none;}.page.active{display:block;}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--rl);padding:20px;overflow:visible;}
+.card-title{font-family:var(--mono);font-size:11px;color:var(--text3);letter-spacing:.1em;text-transform:uppercase;margin-bottom:16px;}
+.fg2{display:grid;grid-template-columns:1fr 1fr;gap:16px;}
+.fg4{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;}
+.field{display:flex;flex-direction:column;gap:6px;}.field.full{grid-column:1/-1;}
+label{font-size:12px;color:var(--text2);font-family:var(--mono);}
+input,select,textarea{background:var(--bg);border:1px solid var(--border2);border-radius:var(--r);color:var(--text);font-family:var(--sans);font-size:14px;padding:9px 12px;outline:none;transition:border-color .15s;width:100%;}
+input:focus,select:focus,textarea:focus{border-color:var(--accent);}
+input[readonly]:not([type="date"]){color:var(--text2);cursor:not-allowed;background:var(--surface2);border-color:var(--border);}
+input[type="date"]{cursor:pointer;color-scheme:dark;}
+select option{background:var(--surface2);}
+textarea{resize:vertical;min-height:70px;}
+.btn{display:inline-flex;align-items:center;gap:8px;padding:9px 18px;border-radius:var(--r);border:none;font-family:var(--sans);font-size:14px;font-weight:500;cursor:pointer;transition:all .15s;}
+.btn-primary{background:var(--accent);color:#fff;}.btn-primary:hover{background:#3a7de8;}
+.btn-secondary{background:var(--surface2);color:var(--text);border:1px solid var(--border2);}.btn-secondary:hover{background:var(--border);}
+.btn-danger{background:rgba(242,95,92,.15);color:var(--red);border:1px solid rgba(242,95,92,.3);}.btn-danger:hover{background:rgba(242,95,92,.25);}
+.btn-sm{padding:5px 12px;font-size:12px;}
+.badge{display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:20px;font-size:11px;font-family:var(--mono);font-weight:500;white-space:nowrap;}
+.badge::before{content:'';width:6px;height:6px;border-radius:50%;flex-shrink:0;}
+.badge-pending{background:rgba(85,93,122,.3);color:var(--text2);}.badge-pending::before{background:var(--text3);}
+.badge-wip{background:rgba(79,142,247,.15);color:var(--accent);}.badge-wip::before{background:var(--accent);animation:pulse 1.5s infinite;}
+.badge-done{background:rgba(62,207,142,.12);color:var(--green);}.badge-done::before{background:var(--green);}
+.badge-revision{background:rgba(245,166,35,.15);color:var(--amber);}.badge-revision::before{background:var(--amber);}
+.badge-closed{background:rgba(85,93,122,.2);color:var(--text3);}.badge-closed::before{background:var(--text3);}
+.badge-miss{background:rgba(242,95,92,.15);color:var(--red);border:1px solid rgba(242,95,92,.2);}.badge-miss::before{background:var(--red);}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+.tw{overflow-x:auto;}
+table{width:100%;border-collapse:collapse;}
+th{text-align:left;font-family:var(--mono);font-size:11px;color:var(--text3);letter-spacing:.08em;padding:10px 14px;border-bottom:1px solid var(--border);white-space:nowrap;}
+td{padding:11px 14px;border-bottom:1px solid var(--border);font-size:13px;vertical-align:middle;}
+tr:last-child td{border-bottom:none;}
+tr:hover td{background:rgba(255,255,255,.02);}
+.mid{font-family:var(--mono);font-size:12px;color:var(--text2);}
+.sc{max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.kanban{display:grid;grid-template-columns:repeat(5,1fr);gap:14px;align-items:start;}
+.kcol{background:var(--surface);border:1px solid var(--border);border-radius:var(--rl);overflow:hidden;}
+.khead{padding:12px 14px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;}
+.klabel{font-family:var(--mono);font-size:11px;letter-spacing:.06em;}
+.kcount{background:var(--surface2);color:var(--text2);font-family:var(--mono);font-size:11px;padding:2px 8px;border-radius:10px;}
+.kbody{padding:10px;display:flex;flex-direction:column;gap:8px;min-height:80px;}
+.kcard{background:var(--surface2);border:1px solid var(--border);border-radius:var(--r);padding:11px 13px;cursor:pointer;transition:border-color .15s;}
+.kcard:hover{border-color:var(--border2);}
+.kid{font-family:var(--mono);font-size:10px;color:var(--text3);margin-bottom:5px;}
+.ksub{font-size:12px;color:var(--text);line-height:1.4;margin-bottom:8px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;}
+.kmeta{display:flex;align-items:center;justify-content:space-between;}
+.dtag{font-size:11px;color:var(--text2);background:var(--border);padding:2px 7px;border-radius:4px;}
+.miss-dot{width:7px;height:7px;border-radius:50%;background:var(--red);flex-shrink:0;}
+.stats-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:20px;}
+.stat-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--rl);padding:18px 20px;}
+.stat-label{font-family:var(--mono);font-size:11px;color:var(--text3);margin-bottom:8px;letter-spacing:.06em;}
+.stat-value{font-family:var(--mono);font-size:26px;font-weight:500;}
+.sv-blue{color:var(--accent);}.sv-green{color:var(--green);}.sv-amber{color:var(--amber);}.sv-red{color:var(--red);}.sv-purple{color:var(--purple);}
+.stat-sub{font-size:11px;color:var(--text3);margin-top:4px;}
+.bar-chart{display:flex;flex-direction:column;gap:10px;}
+.bar-row{display:flex;align-items:center;gap:10px;}
+.bar-name{font-size:12px;color:var(--text2);width:82px;text-align:right;flex-shrink:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.bar-track{flex:1;height:22px;background:var(--surface2);border-radius:4px;overflow:hidden;position:relative;}
+.bar-fill{height:100%;border-radius:4px;display:flex;align-items:center;padding-left:8px;transition:width .5s ease;}
+.bar-fill span{font-family:var(--mono);font-size:11px;color:#fff;}
+.ep{display:inline-block;background:rgba(242,95,92,.15);color:var(--red);font-family:var(--mono);font-size:11px;padding:2px 8px;border-radius:4px;}
+.rp{display:inline-block;background:rgba(245,166,35,.12);color:var(--amber);font-family:var(--mono);font-size:11px;padding:2px 8px;border-radius:4px;}
+.zp{display:inline-block;background:rgba(62,207,142,.1);color:var(--green);font-family:var(--mono);font-size:11px;padding:2px 8px;border-radius:4px;}
+.mo{position:fixed;inset:0;background:rgba(0,0,0,.72);z-index:200;display:none;align-items:center;justify-content:center;padding:20px;}
+.mo.open{display:flex;}
+.modal{background:var(--surface);border:1px solid var(--border2);border-radius:var(--rl);width:100%;max-width:580px;max-height:90vh;overflow-y:auto;}
+.mhead{display:flex;align-items:center;justify-content:space-between;padding:18px 22px;border-bottom:1px solid var(--border);}
+.mtitle{font-family:var(--mono);font-size:13px;color:var(--text);}
+.mclose{background:none;border:none;color:var(--text2);font-size:18px;cursor:pointer;padding:4px;line-height:1;}.mclose:hover{color:var(--text);}
+.mbody{padding:22px;}.mfoot{display:flex;gap:10px;justify-content:flex-end;padding:16px 22px;border-top:1px solid var(--border);}
+.dg{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
+.df{display:flex;flex-direction:column;gap:4px;}.df.full{grid-column:1/-1;}
+.dl{font-family:var(--mono);font-size:10px;color:var(--text3);letter-spacing:.08em;}
+.dv{font-size:13px;color:var(--text);}
+.ctr-row{display:flex;align-items:center;gap:10px;}
+.ctr-btn{width:28px;height:28px;border-radius:6px;border:1px solid var(--border2);background:var(--surface2);color:var(--text);font-size:16px;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .12s;}.ctr-btn:hover{background:var(--border);}
+.ctr-val{font-family:var(--mono);font-size:18px;min-width:28px;text-align:center;}
+.filters{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:16px;}
+.fsel{background:var(--surface);border:1px solid var(--border2);border-radius:var(--r);color:var(--text2);font-family:var(--sans);font-size:13px;padding:7px 12px;outline:none;cursor:pointer;}
+.sinput{background:var(--surface);border:1px solid var(--border2);border-radius:var(--r);color:var(--text);font-family:var(--sans);font-size:13px;padding:7px 12px;outline:none;width:220px;}
+.sinput:focus{border-color:var(--accent);}.sinput::placeholder{color:var(--text3);}
+.toast{position:fixed;bottom:24px;right:24px;background:var(--surface2);border:1px solid var(--green);color:var(--green);font-family:var(--mono);font-size:12px;padding:10px 18px;border-radius:var(--r);z-index:999;transform:translateY(80px);opacity:0;transition:all .25s;}
+.toast.show{transform:translateY(0);opacity:1;}
+.ph{display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;}
+.pt{font-family:var(--mono);font-size:16px;color:var(--text);}
+.ps{font-size:12px;color:var(--text3);margin-top:2px;}
+.empty{text-align:center;padding:40px 24px;color:var(--text3);font-size:13px;}
+.divider{margin:22px 0;border:none;border-top:1px solid var(--border);}
+.ls{position:fixed;inset:0;background:var(--bg);z-index:500;display:flex;align-items:center;justify-content:center;}
+.ls.hidden{display:none;}
+.lbox{background:var(--surface);border:1px solid var(--border2);border-radius:var(--rl);padding:40px 36px;width:100%;max-width:420px;}
+.llogo{font-family:var(--mono);font-size:18px;color:var(--accent);letter-spacing:.06em;margin-bottom:6px;}
+.llogo span{color:var(--text2);}
+.lsub{font-size:12px;color:var(--text3);margin-bottom:28px;}
+.llabel{font-family:var(--mono);font-size:11px;color:var(--text2);margin-bottom:10px;letter-spacing:.08em;}
+.lgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:20px;}
+.lbtn{background:var(--surface2);border:1px solid var(--border);border-radius:var(--r);padding:14px 12px;cursor:pointer;text-align:center;transition:all .15s;color:var(--text2);font-family:var(--sans);font-size:14px;}
+.lbtn:hover{border-color:var(--border2);color:var(--text);}
+.lbtn.sel{border-color:var(--accent);background:rgba(79,142,247,.12);color:var(--accent);}
+.lbtn .li{font-size:20px;margin-bottom:5px;}
+.lbtn .ln{font-weight:500;font-size:14px;}
+.lbtn .lr{font-size:10px;color:var(--text3);margin-top:2px;font-family:var(--mono);}
+.lbtn.sel .lr{color:rgba(79,142,247,.7);}
+.chip{display:flex;align-items:center;gap:6px;background:rgba(79,142,247,.1);border:1px solid rgba(79,142,247,.2);border-radius:20px;padding:4px 12px 4px 8px;cursor:pointer;transition:all .15s;}
+.chip:hover{background:rgba(79,142,247,.18);}
+.chip-dot{width:8px;height:8px;border-radius:50%;background:var(--accent);}
+.chip-name{font-family:var(--mono);font-size:12px;color:var(--accent);}
+.chip.admin{background:rgba(245,166,35,.12);border-color:rgba(245,166,35,.3);}
+.chip.admin .chip-dot{background:var(--amber);}
+.chip.admin .chip-name{color:var(--amber);}
+.ab{display:inline-flex;align-items:center;gap:4px;background:rgba(245,166,35,.12);border:1px solid rgba(245,166,35,.25);color:var(--amber);font-family:var(--mono);font-size:10px;padding:2px 8px;border-radius:20px;margin-left:8px;vertical-align:middle;}
+.pwo{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:600;display:none;align-items:center;justify-content:center;}
+.pwo.open{display:flex;}
+.pwbox{background:var(--surface);border:1px solid var(--border2);border-radius:var(--rl);padding:32px 28px;width:100%;max-width:340px;}
+.pwt{font-family:var(--mono);font-size:13px;color:var(--text);margin-bottom:6px;}
+.pws{font-size:12px;color:var(--text3);margin-bottom:20px;}
+.pwerr{font-size:12px;color:var(--red);font-family:var(--mono);margin-top:8px;min-height:18px;}
+.pwact{display:flex;gap:10px;margin-top:20px;}
+.lro{font-size:13px;color:var(--text2);background:var(--bg);border:1px solid var(--border);border-radius:var(--r);padding:9px 12px;cursor:not-allowed;display:flex;align-items:center;gap:6px;}
+.hpanel{background:var(--surface2);border:1px solid var(--border);border-radius:var(--r);padding:14px 16px;margin-top:4px;}
+.hpanel-title{font-family:var(--mono);font-size:10px;color:var(--text3);letter-spacing:.08em;margin-bottom:10px;}
+.hrow{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;}
+.hcell{display:flex;flex-direction:column;gap:4px;}
+.hcell label{font-size:10px;color:var(--text3);font-family:var(--mono);}
+.hcell input{font-size:13px;padding:7px 10px;}
+.htotal{display:flex;align-items:center;justify-content:space-between;margin-top:10px;padding-top:10px;border-top:1px solid var(--border);}
+.htotal-label{font-size:11px;color:var(--text3);font-family:var(--mono);}
+.htotal-val{font-family:var(--mono);font-size:14px;color:var(--accent);font-weight:500;}
+.hlock-note{font-size:10px;color:var(--text3);font-family:var(--mono);margin-top:6px;}
+.sg{display:grid;grid-template-columns:1fr 1fr;gap:20px;}
+.ss{background:var(--surface);border:1px solid var(--border);border-radius:var(--rl);padding:20px;}
+.ss.full{grid-column:1/-1;}
+.sst{font-family:var(--mono);font-size:11px;color:var(--text3);letter-spacing:.1em;text-transform:uppercase;margin-bottom:16px;display:flex;align-items:center;justify-content:space-between;}
+.irow{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--border);}
+.irow:last-child{border-bottom:none;}
+.ilabel{flex:1;font-size:13px;color:var(--text);}
+.inf{display:flex;gap:8px;margin-top:14px;padding-top:14px;border-top:1px dashed var(--border);flex-wrap:wrap;}
+.inf input{flex:1;min-width:80px;}
+.cg{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:20px;}
+.bundle-table th{background:var(--surface2);}
+.bundle-table td input{background:transparent;border:1px solid transparent;border-radius:4px;padding:5px 8px;font-size:12px;font-family:var(--mono);color:var(--text);width:100%;transition:border-color .15s;}
+.bundle-table td input:focus{border-color:var(--accent);background:var(--bg);}
+.bundle-table td input[readonly]{color:var(--text2);cursor:default;}
+.bundle-table td.calc{font-family:var(--mono);font-size:12px;color:var(--accent);text-align:right;white-space:nowrap;}
+.wh-table td{font-family:var(--mono);font-size:12px;}
+.wh-table td.num{text-align:right;color:var(--accent);}
+.wh-table td.std{text-align:right;color:var(--text2);}
+.th-controls{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:20px;}
+.th-teams{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;align-items:start;}
+.th-team-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--rl);overflow:hidden;}
+.th-team-head{padding:14px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;}
+.th-team-name{font-family:var(--mono);font-size:12px;font-weight:500;}
+.th-team-total{font-family:var(--mono);font-size:13px;color:var(--accent);}
+.th-designer-row{border-bottom:1px solid var(--border);}
+.th-designer-row:last-child{border-bottom:none;}
+.th-designer-main{display:flex;align-items:center;justify-content:space-between;padding:11px 16px;cursor:pointer;transition:background .12s;}
+.th-designer-main:hover{background:rgba(255,255,255,.03);}
+.th-designer-name{font-size:13px;color:var(--text);display:flex;align-items:center;gap:8px;}
+.th-designer-hrs{font-family:var(--mono);font-size:13px;color:var(--accent);font-weight:500;}
+.th-designer-hrs.zero{color:var(--text3);}
+.th-expand-icon{font-size:10px;color:var(--text3);transition:transform .15s;}
+.th-expand-icon.open{transform:rotate(180deg);}
+.th-detail{display:none;padding:10px 16px 12px;background:var(--bg);border-top:1px solid var(--border);}
+.th-detail.open{display:block;}
+.th-detail-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:6px 16px;}
+.th-detail-item{display:flex;justify-content:space-between;font-size:11px;}
+.th-detail-label{color:var(--text3);font-family:var(--mono);}
+.th-detail-val{color:var(--text2);font-family:var(--mono);}
+.th-detail-mails{margin-top:8px;padding-top:8px;border-top:1px solid var(--border);}
+.th-mail-chip{display:inline-flex;align-items:center;gap:5px;background:var(--surface2);border:1px solid var(--border);border-radius:4px;padding:2px 8px;font-size:11px;color:var(--text2);margin:2px;}
+.th-empty{padding:20px 16px;font-size:12px;color:var(--text3);text-align:center;}
+.th-date-range{display:flex;gap:6px;align-items:center;}
+.th-date-range input{width:130px;font-size:12px;padding:6px 10px;}
+.th-date-range span{font-size:12px;color:var(--text3);}
+
+/* Firebase 狀態指示 */
+.fb-status{display:flex;align-items:center;gap:6px;padding:4px 10px;background:var(--surface2);border:1px solid var(--border);border-radius:20px;}
+.fb-dot{width:7px;height:7px;border-radius:50%;background:var(--text3);flex-shrink:0;transition:background .3s;}
+.fb-dot.connected{background:var(--green);animation:fbpulse 2s infinite;}
+.fb-dot.connecting{background:var(--amber);}
+.fb-dot.error{background:var(--red);}
+@keyframes fbpulse{0%,100%{opacity:1}50%{opacity:.5}}
+.fb-label{font-family:var(--mono);font-size:10px;color:var(--text3);}
+
+@media(max-width:900px){.kanban{grid-template-columns:1fr 1fr;}.stats-grid{grid-template-columns:1fr 1fr;}.cg{grid-template-columns:1fr;}.fg2,.fg4,.hrow{grid-template-columns:1fr 1fr;}.sg{grid-template-columns:1fr;}}
+@media(max-width:1100px){.th-teams{grid-template-columns:repeat(2,1fr);}}
+@media(max-width:600px){.th-teams{grid-template-columns:1fr;}}
+</style>
+</head>
+<body>
+
+<!-- Firebase SDK -->
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+
+<!-- ── LOGIN ─────────────────────────────────────── -->
+<div class="ls" id="ls">
+  <div class="lbox">
+    <div class="llogo">MAIL<span>/</span>TRACKER</div>
+    <div class="lsub">請選擇身份以繼續</div>
+    <div class="llabel">組長身份</div>
+    <div class="lgrid" id="leader-grid"></div>
+    <div style="border-top:1px solid var(--border);padding-top:16px;margin-bottom:16px;">
+      <div class="llabel" style="margin-bottom:10px;">管理者身份</div>
+      <button class="lbtn" onclick="selLeader('__admin__',this)" style="width:100%;display:flex;align-items:center;gap:12px;padding:14px 16px;text-align:left;">
+        <div style="font-size:18px;">🛡️</div>
+        <div><div class="ln" style="font-size:14px;">管理者</div><div class="lr">ADMIN — 需要密碼驗證</div></div>
+      </button>
+    </div>
+    <button class="btn btn-primary" id="login-confirm" style="width:100%;justify-content:center;opacity:.4;pointer-events:none" onclick="confirmLogin()">進入系統</button>
+  </div>
+</div>
+
+<!-- ── PW MODAL ──────────────────────────────────── -->
+<div class="pwo" id="pwo">
+  <div class="pwbox">
+    <div class="pwt">🛡️ 管理者驗證</div>
+    <div class="pws">請輸入管理者密碼</div>
+    <input type="password" id="pw-input" placeholder="輸入密碼…" onkeydown="if(event.key==='Enter')submitPw()">
+    <div class="pwerr" id="pw-err"></div>
+    <div class="pwact">
+      <button class="btn btn-secondary" style="flex:1;justify-content:center" onclick="cancelPw()">取消</button>
+      <button class="btn btn-primary" style="flex:1;justify-content:center" onclick="submitPw()">確認</button>
+    </div>
+  </div>
+</div>
+
+<div class="app">
+<div class="topbar">
+  <div class="logo">MAIL<span>/</span>TRACKER</div>
+  <nav class="nav">
+    <button class="nav-btn active" onclick="goPage('dispatch',this)">派單</button>
+    <button class="nav-btn" onclick="goPage('board',this)">看板</button>
+    <button class="nav-btn" onclick="goPage('list',this)">清單</button>
+    <button class="nav-btn" onclick="goPage('bundle',this)">工時彙整</button>
+    <button class="nav-btn" onclick="goPage('dashboard',this)">週報</button>
+    <button class="nav-btn" onclick="goPage('teamhours',this)">小組工時</button>
+    <button class="nav-btn admin-only" id="nav-settings" onclick="goPage('settings',this)">⚙ 設定</button>
+  </nav>
+  <div class="topbar-right">
+    <span class="badge-count" id="wip-count">0</span>
+    <span style="font-size:12px;color:var(--text3)">製作中</span>
+    <!-- Firebase 即時連線狀態 -->
+    <div class="fb-status">
+      <div class="fb-dot" id="fb-dot"></div>
+      <span class="fb-label" id="fb-label">連線中…</span>
+    </div>
+    <div class="chip" id="user-chip" onclick="switchUser()" title="切換身份">
+      <div class="chip-dot"></div>
+      <span class="chip-name" id="chip-label">—</span>
+    </div>
+  </div>
+</div>
+
+<div class="main">
+
+<!-- ══ 派單 ══════════════════════════════════════════ -->
+<div class="page active" id="page-dispatch">
+  <div class="ph">
+    <div><div class="pt">新增派單</div><div class="ps">選擇專案後工時自動帶入；特殊情況可調整，不影響標準包</div></div>
+  </div>
+  <div class="card">
+    <div class="card-title">派單資訊</div>
+    <div style="display:flex;flex-direction:column;gap:16px;">
+      <div class="fg2">
+        <div class="field">
+          <label>信件主旨 *</label>
+          <input type="text" id="f-subject" placeholder="請輸入信件主旨">
+        </div>
+        <div class="field">
+          <label>所屬專案 *</label>
+          <select id="f-project" onchange="pickProj(this.value)">
+            <option value="">— 選擇專案 —</option>
+          </select>
+        </div>
+      </div>
+      <div class="fg2">
+        <div class="field">
+          <label>指派設計師 *</label>
+          <select id="f-designer"><option value="">— 選擇設計師 —</option></select>
+        </div>
+        <div class="field">
+          <label>預計完成日 *</label>
+          <input type="date" id="f-due" style="cursor:pointer;min-width:160px;">
+        </div>
+      </div>
+      <div id="hours-panel" style="display:none;">
+        <div class="hpanel">
+          <div class="hpanel-title">工時資訊（來自專案標準包，可為本次調整）</div>
+          <div class="hrow">
+            <div class="hcell"><label>製作時數(hr)</label><input type="number" id="f-hours" min="0" step="0.5"></div>
+            <div class="hcell"><label>反修時數(hr)</label><input type="number" id="f-rev" min="0" step="0.5"></div>
+            <div class="hcell"><label>溝通時數(hr)</label><input type="number" id="f-comm" min="0" step="0.5"></div>
+            <div class="hcell"><label>會議時數(hr)</label><input type="number" id="f-meet" min="0" step="0.5"></div>
+          </div>
+          <div class="htotal">
+            <span class="htotal-label">本次工單總工時</span>
+            <span class="htotal-val" id="f-total-display">0 hr</span>
+          </div>
+          <div class="hlock-note" id="bundle-ref"></div>
+        </div>
+      </div>
+      <div class="field"><label>備註</label><textarea id="f-note" placeholder="補充說明…"></textarea></div>
+    </div>
+    <div style="margin-top:20px;display:flex;gap:10px;">
+      <button class="btn btn-primary" onclick="submitDispatch()">確認派單</button>
+      <button class="btn btn-secondary" onclick="clearForm()">清除</button>
+    </div>
+  </div>
+  <hr class="divider">
+  <div class="card-title" style="margin-bottom:12px;">今日已派單（<span id="today-count">0</span> 封）</div>
+  <div class="card" style="padding:0;overflow:hidden;">
+    <div class="tw"><table><thead><tr><th>ID</th><th>主旨</th><th>專案</th><th>設計師</th><th>製作h</th><th>反修h</th><th>溝通h</th><th>會議h</th><th>總工時</th><th>截止日</th><th>狀態</th><th></th></tr></thead><tbody id="today-tbody"></tbody></table></div>
+  </div>
+</div>
+
+<!-- ══ 看板 ══════════════════════════════════════════ -->
+<div class="page" id="page-board">
+  <div class="ph">
+    <div><div class="pt">任務看板</div></div>
+    <select class="fsel" id="kanban-filter" onchange="renderKanban()"><option value="">全部設計師</option></select>
+  </div>
+  <div class="kanban">
+    <div class="kcol"><div class="khead"><span class="klabel">派單中</span><span class="kcount" id="kc-pending">0</span></div><div class="kbody" id="k-pending"></div></div>
+    <div class="kcol"><div class="khead"><span class="klabel" style="color:var(--accent)">製作中</span><span class="kcount" id="kc-wip">0</span></div><div class="kbody" id="k-wip"></div></div>
+    <div class="kcol"><div class="khead"><span class="klabel" style="color:var(--green)">已完成</span><span class="kcount" id="kc-done">0</span></div><div class="kbody" id="k-done"></div></div>
+    <div class="kcol"><div class="khead"><span class="klabel" style="color:var(--amber)">反修中</span><span class="kcount" id="kc-revision">0</span></div><div class="kbody" id="k-revision"></div></div>
+    <div class="kcol"><div class="khead"><span class="klabel">結案</span><span class="kcount" id="kc-closed">0</span></div><div class="kbody" id="k-closed"></div></div>
+  </div>
+</div>
+
+<!-- ══ 清單 ══════════════════════════════════════════ -->
+<div class="page" id="page-list">
+  <div class="ph"><div><div class="pt">信件清單</div></div></div>
+  <div class="filters">
+    <input class="sinput" type="text" placeholder="搜尋主旨、ID…" oninput="lsSearch(this.value)">
+    <select class="fsel" onchange="lsStatus(this.value)"><option value="">全部狀態</option><option value="pending">派單中</option><option value="wip">製作中</option><option value="done">已完成</option><option value="revision">反修中</option><option value="closed">結案</option></select>
+    <select class="fsel" id="list-df" onchange="lsDesigner(this.value)"><option value="">全部設計師</option></select>
+  </div>
+  <div class="card" style="padding:0;overflow:hidden;">
+    <div class="tw"><table><thead><tr><th>ID</th><th>主旨</th><th>專案</th><th>設計師</th><th>組長</th><th>製作h</th><th>反修h</th><th>溝通h</th><th>會議h</th><th>總工時</th><th>截止日</th><th>狀態</th><th>反修次</th><th>失誤</th><th>DL</th><th>操作</th></tr></thead><tbody id="list-tbody"></tbody></table></div>
+  </div>
+</div>
+
+<!-- ══ 週報 ══════════════════════════════════════════ -->
+<div class="page" id="page-dashboard">
+  <div class="ph">
+    <div><div class="pt">週報 Dashboard</div><div class="ps">工時統計以實際派單資料為準</div></div>
+    <div style="display:flex;gap:8px;align-items:center;">
+      <select class="fsel" onchange="chPeriod(this.value)"><option value="week">本週</option><option value="month">本月</option><option value="all">全部</option></select>
+      <button class="btn btn-secondary btn-sm" onclick="exportDashboardExcel()">⬇ 匯出 Excel</button>
+    </div>
+  </div>
+  <div class="stats-grid">
+    <div class="stat-card"><div class="stat-label">總信件數</div><div class="stat-value sv-blue" id="d-total">0</div><div class="stat-sub">封</div></div>
+    <div class="stat-card"><div class="stat-label">實際總工時</div><div class="stat-value sv-green" id="d-hours">0</div><div class="stat-sub">hr</div></div>
+    <div class="stat-card"><div class="stat-label">DL Miss</div><div class="stat-value sv-amber" id="d-miss">0</div><div class="stat-sub">次</div></div>
+    <div class="stat-card"><div class="stat-label">設計師失誤</div><div class="stat-value sv-red" id="d-errors">0</div><div class="stat-sub">次</div></div>
+  </div>
+  <div class="cg">
+    <div class="card"><div class="card-title">工時分佈</div><div class="bar-chart" id="hours-breakdown"></div></div>
+    <div class="card"><div class="card-title">反修 by 設計師</div><div class="bar-chart" id="revision-chart"></div></div>
+  </div>
+  <div class="card" style="margin-bottom:20px;">
+    <div class="card-title">專案工時彙整</div>
+    <div class="tw"><table class="wh-table"><thead><tr><th>專案</th><th style="text-align:right">派單數</th><th style="text-align:right">製作h</th><th style="text-align:right">反修h</th><th style="text-align:right">溝通h</th><th style="text-align:right">會議h</th><th style="text-align:right">總工時</th><th style="text-align:right">標準/單</th><th style="text-align:right">差異</th></tr></thead><tbody id="proj-hours-tbody"></tbody></table></div>
+  </div>
+  <div class="card">
+    <div class="card-title">設計師績效明細</div>
+    <div class="tw"><table><thead><tr><th>設計師</th><th>派單數</th><th>結案</th><th>總工時</th><th>反修次</th><th>失誤次</th><th>DL miss</th><th>反修率</th></tr></thead><tbody id="designer-tbody"></tbody></table></div>
+  </div>
+</div>
+
+<!-- ══ 小組工時 ══════════════════════════════════════ -->
+<div class="page" id="page-teamhours">
+  <div class="ph">
+    <div><div class="pt">小組工時總覽</div></div>
+    <button class="btn btn-secondary btn-sm" onclick="exportTeamExcel()">⬇ 匯出 Excel</button>
+  </div>
+  <div class="th-controls">
+    <select class="fsel" id="th-period" onchange="thSwitchMode(this.value)">
+      <option value="week">本週（Mon–Sun）</option>
+      <option value="custom">自選日期範圍</option>
+    </select>
+    <div class="th-date-range" id="th-custom-range" style="display:none;">
+      <input type="date" id="th-date-from"><span>→</span><input type="date" id="th-date-to">
+      <button class="btn btn-primary btn-sm" onclick="renderTeamHours()">套用</button>
+    </div>
+    <button class="btn btn-secondary btn-sm" onclick="renderTeamHours()">↻ 重新整理</button>
+    <span id="th-range-label" style="font-family:var(--mono);font-size:11px;color:var(--text3);"></span>
+  </div>
+  <div class="th-teams" id="th-teams"></div>
+</div>
+
+<!-- ══ 工時彙整 ═════════════════════════════════════ -->
+<div class="page" id="page-bundle">
+  <div class="ph">
+    <div><div class="pt">專案工時大彙整</div><div class="ps" id="bundle-page-sub">所有組長唯讀；管理者可直接編輯儲存</div></div>
+    <div style="display:flex;gap:10px;align-items:center;">
+      <input class="sinput" type="text" placeholder="搜尋專案…" oninput="renderBundlePage(this.value)" style="width:200px;">
+      <!-- 管理者才看得到儲存按鈕 -->
+      <button class="btn btn-primary btn-sm admin-only" id="btn-save-bundle" onclick="saveBundleEdits()">💾 儲存所有變更</button>
+    </div>
+  </div>
+  <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:20px;" id="bundle-summary"></div>
+  <div class="card" style="padding:0;overflow:hidden;">
+    <div class="tw">
+      <table class="bundle-table" id="bundle-tbl">
+        <thead><tr>
+          <th style="min-width:180px">專案</th>
+          <th style="text-align:right">工時(hr)</th>
+          <th style="text-align:right">內審反修(hr)</th>
+          <th style="text-align:right">溝通/檔(hr)</th>
+          <th style="text-align:right">外部反修(hr)</th>
+          <th style="text-align:right">單工單總工時</th>
+          <th></th>
+        </tr></thead>
+        <tbody id="bundle-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+  <div id="bundle-add-row" style="display:none;margin-top:14px;">
+    <div class="card" style="margin-bottom:14px;border-color:rgba(79,142,247,.3);background:rgba(79,142,247,.04);">
+      <div class="card-title" style="color:var(--accent)">📋 從 Google Sheet 貼上匯入</div>
+      <textarea id="paste-import-area" placeholder="貼上從 Google Sheet 複製的內容（含標題列）…" style="min-height:140px;font-family:var(--mono);font-size:12px;margin-bottom:10px;"></textarea>
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+        <button class="btn btn-primary" onclick="parsePasteImport()">解析並匯入</button>
+        <button class="btn btn-secondary" onclick="document.getElementById('paste-import-area').value=''">清除</button>
+        <span id="import-status" style="font-family:var(--mono);font-size:12px;color:var(--text3)"></span>
+      </div>
+      <div id="import-preview" style="display:none;margin-top:14px;">
+        <div style="font-family:var(--mono);font-size:11px;color:var(--text3);margin-bottom:8px;">解析結果預覽</div>
+        <div class="tw" style="max-height:260px;overflow-y:auto;">
+          <table><thead><tr><th>專案</th><th>工時h</th><th>內審反修h</th><th>溝通/檔h</th><th>外部反修h</th><th>總工時</th></tr></thead>
+          <tbody id="import-preview-tbody"></tbody></table>
+        </div>
+        <div style="display:flex;gap:10px;margin-top:10px;align-items:center;">
+          <button class="btn btn-primary" onclick="confirmPasteImport()">確認匯入</button>
+          <button class="btn btn-secondary" onclick="cancelImport()">取消</button>
+          <label style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text2);cursor:pointer;margin:0;">
+            <input type="checkbox" id="import-overwrite" style="width:auto;"> 覆蓋同名專案
+          </label>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title">手動新增單筆專案</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;">
+        <div class="field" style="flex:2;min-width:130px;"><label>專案 *</label><input type="text" id="bn-name" placeholder="輸入名稱"></div>
+        <div class="field" style="width:80px;"><label>工時h</label><input type="number" id="bn-h" min="0" step="0.5" placeholder="0"></div>
+        <div class="field" style="width:80px;"><label>內審反修h</label><input type="number" id="bn-r" min="0" step="0.5" placeholder="0"></div>
+        <div class="field" style="width:80px;"><label>溝通/檔h</label><input type="number" id="bn-c" min="0" step="0.5" placeholder="0"></div>
+        <div class="field" style="width:80px;"><label>外部反修h</label><input type="number" id="bn-ex" min="0" step="0.5" placeholder="0"></div>
+        <button class="btn btn-primary" onclick="addBundleProj()" style="align-self:flex-end;">新增</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ 設定 ══════════════════════════════════════════ -->
+<div class="page" id="page-settings">
+  <div class="ph">
+    <div><div class="pt">系統設定 <span class="ab">🛡️ 管理者</span></div><div class="ps">所有變更即時透過 Firebase 同步至全裝置</div></div>
+  </div>
+  <div class="sg">
+    <div class="ss">
+      <div class="sst"><span>組長名稱</span></div>
+      <div id="leaders-list"></div>
+    </div>
+    <div class="ss">
+      <div class="sst"><span>設計師名單</span><span id="d-count" style="font-size:10px;color:var(--text3);font-family:var(--mono)"></span></div>
+      <div id="designers-list"></div>
+      <div class="inf">
+        <input type="text" id="new-d" placeholder="新增設計師姓名…" onkeydown="if(event.key==='Enter')addDesigner()">
+        <button class="btn btn-primary btn-sm" onclick="addDesigner()">新增</button>
+      </div>
+    </div>
+    <div class="ss full">
+      <div class="sst"><span>資料備份 / 還原</span></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
+        <div style="background:var(--bg);border:1px solid var(--border);border-radius:var(--r);padding:16px;">
+          <div style="font-size:13px;color:var(--text);font-weight:500;margin-bottom:6px;">⬇ 匯出 JSON</div>
+          <div style="font-size:12px;color:var(--text3);margin-bottom:14px;">將所有資料下載成 .json 檔案備份。</div>
+          <button class="btn btn-primary btn-sm" onclick="exportJSON()">匯出所有資料</button>
+        </div>
+        <div style="background:var(--bg);border:1px solid var(--border);border-radius:var(--r);padding:16px;">
+          <div style="font-size:13px;color:var(--text);font-weight:500;margin-bottom:6px;">⬆ 匯入 JSON</div>
+          <div style="font-size:12px;color:var(--text3);margin-bottom:14px;"><strong style="color:var(--amber)">注意：會覆蓋現有全部資料。</strong></div>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+            <label class="btn btn-secondary btn-sm" style="cursor:pointer;">選擇檔案<input type="file" accept=".json" onchange="importJSON(this)" style="display:none;"></label>
+            <span id="import-file-name" style="font-size:12px;color:var(--text3);font-family:var(--mono);">未選擇檔案</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div style="margin-top:14px;background:rgba(62,207,142,.06);border:1px solid rgba(62,207,142,.2);border-radius:var(--r);padding:12px 16px;font-size:12px;color:var(--text2);">
+    🔥 資料儲存於 Firebase Realtime Database，所有裝置即時同步，無需額外設定。
+  </div>
+</div>
+
+</div></div>
+
+<!-- ── MAIL MODAL ──────────────────────────────────── -->
+<div class="mo" id="mail-modal" onclick="if(event.target===this)closeMo()">
+  <div class="modal">
+    <div class="mhead"><span class="mtitle" id="mo-id">—</span><button class="mclose" onclick="closeMo()">✕</button></div>
+    <div class="mbody">
+      <div class="dg" id="mo-detail"></div>
+      <hr class="divider">
+      <div id="mo-hours" style="background:var(--surface2);border:1px solid var(--border);border-radius:var(--r);padding:12px 14px;margin-bottom:16px;display:grid;grid-template-columns:repeat(5,1fr);gap:10px;font-family:var(--mono);font-size:12px;"></div>
+      <div style="display:flex;flex-direction:column;gap:16px;">
+        <div class="field"><label>狀態</label>
+          <select id="mo-status"><option value="pending">派單中</option><option value="wip">製作中</option><option value="done">已完成</option><option value="revision">反修中</option><option value="closed">結案</option></select>
+        </div>
+        <div class="dg">
+          <div><div class="dl" style="margin-bottom:8px">反修次數</div><div class="ctr-row"><button class="ctr-btn" onclick="adj('rv',-1)">−</button><span class="ctr-val" id="mo-rv">0</span><button class="ctr-btn" onclick="adj('rv',1)">+</button></div></div>
+          <div><div class="dl" style="margin-bottom:8px">設計師失誤次數</div><div class="ctr-row"><button class="ctr-btn" onclick="adj('er',-1)">−</button><span class="ctr-val" id="mo-er">0</span><button class="ctr-btn" onclick="adj('er',1)">+</button></div></div>
+        </div>
+        <div class="field" style="display:flex;align-items:center;gap:10px;">
+          <label style="margin:0">DL Miss</label>
+          <input type="checkbox" id="mo-dl" style="width:auto;accent-color:var(--red)">
+          <span style="font-size:12px;color:var(--text3)">勾選代表延遲回信</span>
+        </div>
+        <div class="field"><label>備註 / 反修原因</label><textarea id="mo-note" rows="3" placeholder="填寫原因…"></textarea></div>
+      </div>
+    </div>
+    <div class="mfoot">
+      <button class="btn btn-danger" onclick="deleteMail(moMailId)">刪除此派單</button>
+      <div style="flex:1"></div>
+      <button class="btn btn-secondary" onclick="closeMo()">取消</button>
+      <button class="btn btn-primary" onclick="saveMo()">儲存更新</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── EDIT MODAL ──────────────────────────────────── -->
+<div class="mo" id="edit-modal" onclick="if(event.target===this)closeEdit()">
+  <div class="modal" style="max-width:640px;">
+    <div class="mhead">
+      <span class="mtitle" id="edit-mo-id">編輯派單</span>
+      <button class="mclose" onclick="closeEdit()">✕</button>
+    </div>
+    <div class="mbody">
+      <div style="display:flex;flex-direction:column;gap:16px;">
+        <div class="fg2">
+          <div class="field full">
+            <label>信件主旨 *</label>
+            <input type="text" id="edit-subject" placeholder="請輸入信件主旨">
+          </div>
+        </div>
+        <div class="fg2">
+          <div class="field">
+            <label>所屬專案 *</label>
+            <select id="edit-project" onchange="editPickProj(this.value)">
+              <option value="">— 選擇專案 —</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>指派設計師 *</label>
+            <select id="edit-designer"><option value="">— 選擇設計師 —</option></select>
+          </div>
+        </div>
+        <div class="fg2">
+          <div class="field">
+            <label>預計完成日 *</label>
+            <input type="date" id="edit-due" style="cursor:pointer;">
+          </div>
+          <div class="field">
+            <label>狀態</label>
+            <select id="edit-status">
+              <option value="pending">派單中</option>
+              <option value="wip">製作中</option>
+              <option value="done">已完成</option>
+              <option value="revision">反修中</option>
+              <option value="closed">結案</option>
+            </select>
+          </div>
+        </div>
+        <!-- 工時面板 -->
+        <div class="hpanel">
+          <div class="hpanel-title">工時資訊</div>
+          <div class="hrow">
+            <div class="hcell"><label>製作時數(hr)</label><input type="number" id="edit-hours" min="0" step="0.5" oninput="updateEditTotal()"></div>
+            <div class="hcell"><label>反修時數(hr)</label><input type="number" id="edit-rev" min="0" step="0.5" oninput="updateEditTotal()"></div>
+            <div class="hcell"><label>溝通時數(hr)</label><input type="number" id="edit-comm" min="0" step="0.5" oninput="updateEditTotal()"></div>
+            <div class="hcell"><label>會議時數(hr)</label><input type="number" id="edit-meet" min="0" step="0.5" oninput="updateEditTotal()"></div>
+          </div>
+          <div class="htotal">
+            <span class="htotal-label">總工時</span>
+            <span class="htotal-val" id="edit-total-display">0 hr</span>
+          </div>
+        </div>
+        <div class="field">
+          <label>備註</label>
+          <textarea id="edit-note" rows="3" placeholder="補充說明…"></textarea>
+        </div>
+      </div>
+    </div>
+    <div class="mfoot">
+      <button class="btn btn-secondary" onclick="closeEdit()">取消</button>
+      <button class="btn btn-primary" onclick="saveEdit()">💾 儲存修改</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ╔══════════════════════════════════════════════════════════════════╗
+// ║  Firebase 即時共編版 — 所有資料存於 Firebase，全裝置即時同步         ║
+// ╚══════════════════════════════════════════════════════════════════╝
+
+const ADMIN_PASSWORD = 'admin1234';
+
+// ── Firebase 設定 ──────────────────────────────────
+const firebaseConfig = {
+  apiKey: "AIzaSyDsmqGFLsTYPkvpN6-P8duHWibHujiQ3U0",
+  authDomain: "mail-test-7c8fa.firebaseapp.com",
+  databaseURL: "https://mail-test-7c8fa-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "mail-test-7c8fa",
+  storageBucket: "mail-test-7c8fa.firebasestorage.app",
+  messagingSenderId: "586861783031",
+  appId: "1:586861783031:web:2a9d36d10d712bd98db0f2"
+};
+
+firebase.initializeApp(firebaseConfig);
+const db = firebase.database();
+
+// ── 預設資料（Firebase 首次讀不到資料時套用）──────────
+const DEFAULT_LEADERS = [
+  { id:'A', name:'組長 A' },
+  { id:'B', name:'組長 B' },
+  { id:'C', name:'組長 C' },
+  { id:'D', name:'組長 D' },
+];
+const DEFAULT_DESIGNERS = [];
+const DEFAULT_PROJECTS  = [];
+
+// ── 本機狀態（從 Firebase 監聽更新）─────────────────
+let mails     = [];
+let leaders   = DEFAULT_LEADERS;
+let designers = DEFAULT_DESIGNERS;
+let projects  = DEFAULT_PROJECTS;
+
+// 身份（仍放 localStorage，屬於本機偏好）
+let curLeader = localStorage.getItem('curLeader') || null;
+let pendLeader = null, moMailId = null;
+let lsS='', lsSt='', lsDes='', dashP='week';
+
+// Firebase 防迴圈 flag
+let _writing = { mails:false, leaders:false, designers:false, projects:false };
+
+const SL={pending:'派單中',wip:'製作中',done:'已完成',revision:'反修中',closed:'結案'};
+const SB={pending:'badge-pending',wip:'badge-wip',done:'badge-done',revision:'badge-revision',closed:'badge-closed'};
+
+// ══ UTILS ════════════════════════════════════════════
+const toast   = msg=>{ const t=document.getElementById('toast'); t.textContent=msg; t.classList.add('show'); setTimeout(()=>t.classList.remove('show'),2200); };
+const bHtml   = s=>`<span class="badge ${SB[s]}">${SL[s]}</span>`;
+const dlH     = v=>v?'<span class="badge badge-miss">MISS</span>':'<span style="color:var(--text3);font-size:11px">—</span>';
+const pill    = (v,t)=>!v?'<span class="zp">0</span>':t==='e'?`<span class="ep">${v}</span>`:`<span class="rp">${v}</span>`;
+const isToday = s=>s&&s.startsWith(new Date().toISOString().slice(0,10));
+const pastDue = m=>m.due_date&&m.due_date<new Date().toISOString().slice(0,10)&&m.status!=='closed';
+const genId   = ()=>{ const d=new Date(),t=mails.filter(m=>m.created_at.startsWith(d.toISOString().slice(0,10))); return d.toISOString().slice(0,10).replace(/-/g,'')+'-'+String(t.length+1).padStart(3,'0'); };
+const lName   = id=>{ if(id==='__admin__')return'管理者'; const l=leaders.find(x=>x.id===id); return l?l.name:id||'—'; };
+const pBundle = name=>projects.find(p=>p.name===name)||null;
+const totalH  = m=>+(((m.hours||0)+(m.revHours||0)+(m.commHours||0)+(m.meetHours||0)).toFixed(2));
+const bundleTotal = p=>+(((p.hours||0)+(p.revHours||0)+(p.commHours||0)+(p.extRevHours||0)).toFixed(2));
+
+// ══ FIREBASE 讀寫 ═════════════════════════════════════
+// 寫入 Firebase（每個資料表單獨節點）
+function fbWrite(table, data) {
+  _writing[table] = true;
+  db.ref('tracker/' + table).set(data).then(() => {
+    setTimeout(() => { _writing[table] = false; }, 300);
+  }).catch(err => {
+    _writing[table] = false;
+    console.error('Firebase 寫入失敗:', err);
+    toast('⚠ 儲存失敗：' + err.message);
+  });
+}
+
+function saveMails()   { fbWrite('mails',    mails); }
+function saveL()       { fbWrite('leaders',  leaders); }
+function saveD()       { fbWrite('designers',designers); }
+function saveP()       { fbWrite('projects', projects); }
+
+// ══ FIREBASE 即時監聽 ══════════════════════════════════
+// 監聽 mails
+db.ref('tracker/mails').on('value', snap => {
+  if (_writing.mails) return;
+  const val = snap.val();
+  mails = val ? (Array.isArray(val) ? val : Object.values(val)) : [];
+  onMailsUpdated();
+});
+
+// 監聽 leaders
+db.ref('tracker/leaders').on('value', snap => {
+  if (_writing.leaders) return;
+  const val = snap.val();
+  if (val && Array.isArray(val) && val.length) {
+    leaders = val;
+  } else {
+    leaders = DEFAULT_LEADERS;
+  }
+  onLeadersUpdated();
+});
+
+// 監聽 designers
+db.ref('tracker/designers').on('value', snap => {
+  if (_writing.designers) return;
+  const val = snap.val();
+  designers = val && Array.isArray(val) ? val : DEFAULT_DESIGNERS;
+  onDesignersUpdated();
+});
+
+// 監聽 projects
+db.ref('tracker/projects').on('value', snap => {
+  if (_writing.projects) return;
+  const val = snap.val();
+  projects = val && Array.isArray(val) ? val.map(p=>({
+    defaultSubjects:[], extRevHours:0, meetHours:0, qty:0, level:'', group:'', pos:'', ...p
+  })) : DEFAULT_PROJECTS;
+  onProjectsUpdated();
+});
+
+// Firebase 連線狀態
+db.ref('.info/connected').on('value', snap => {
+  const connected = snap.val();
+  const dot   = document.getElementById('fb-dot');
+  const label = document.getElementById('fb-label');
+  if (!dot) return;
+  dot.className   = 'fb-dot ' + (connected ? 'connected' : 'error');
+  label.textContent = connected ? '即時同步中' : '連線中斷';
+});
+
+// ══ 資料更新回調 ══════════════════════════════════════
+function onMailsUpdated() {
+  updateWip();
+  renderToday();
+  const ap = document.querySelector('.page.active')?.id?.replace('page-','');
+  if (ap === 'board')     renderKanban();
+  if (ap === 'list')      renderList();
+  if (ap === 'dashboard') renderDashboard();
+  if (ap === 'teamhours') renderTeamHours();
+}
+
+function onLeadersUpdated() {
+  renderLoginBtns();
+  applyChip();
+  const ap = document.querySelector('.page.active')?.id?.replace('page-','');
+  if (ap === 'settings') renderSettings();
+}
+
+function onDesignersUpdated() {
+  populateSelects();
+  const ap = document.querySelector('.page.active')?.id?.replace('page-','');
+  if (ap === 'settings') renderSettings();
+}
+
+function onProjectsUpdated() {
+  populateSelects();
+  const ap = document.querySelector('.page.active')?.id?.replace('page-','');
+  if (ap === 'bundle') renderBundlePage('');
+  if (ap === 'dispatch') {}  // selects already refreshed
+}
+
+// ══ POPULATE SELECTS ═════════════════════════════════
+function populateSelects(){
+  const dOpts = designers.map(d=>`<option>${d}</option>`).join('');
+  ['f-designer','kanban-filter','list-df'].forEach(id=>{
+    const el = document.getElementById(id); if(!el) return;
+    const prev = el.value;
+    el.innerHTML = (id==='f-designer'?'<option value="">— 選擇設計師 —</option>':'<option value="">全部設計師</option>') + dOpts;
+    if(prev) el.value = prev;
+  });
+  const pEl = document.getElementById('f-project'); if(!pEl) return;
+  const pPrev = pEl.value;
+  pEl.innerHTML = '<option value="">— 選擇專案 —</option>' + projects.map(p=>`<option value="${p.name}">${p.name}　${bundleTotal(p)}h/單</option>`).join('');
+  if(pPrev) pEl.value = pPrev;
+}
+
+// ══ LOGIN ════════════════════════════════════════════
+function renderLoginBtns(){
+  document.getElementById('leader-grid').innerHTML = leaders.map(l=>`
+    <button class="lbtn" onclick="selLeader('${l.id}',this)">
+      <div class="li">👤</div><div class="ln">${l.name}</div><div class="lr">LEADER-${l.id}</div>
+    </button>`).join('');
+}
+function selLeader(id,btn){
+  document.querySelectorAll('.lbtn').forEach(b=>b.classList.remove('sel'));
+  btn.classList.add('sel');
+  if(id==='__admin__'){pendLeader='__admin__';openPw();}
+  else{pendLeader=id;unlockLogin();}
+}
+function unlockLogin(){ const b=document.getElementById('login-confirm'); b.style.opacity='1'; b.style.pointerEvents='auto'; }
+function lockLogin()  { const b=document.getElementById('login-confirm'); b.style.opacity='.4'; b.style.pointerEvents='none'; }
+function openPw()     { document.getElementById('pw-input').value=''; document.getElementById('pw-err').textContent=''; document.getElementById('pwo').classList.add('open'); setTimeout(()=>document.getElementById('pw-input').focus(),80); }
+function cancelPw()   { document.getElementById('pwo').classList.remove('open'); document.querySelectorAll('.lbtn').forEach(b=>b.classList.remove('sel')); pendLeader=null; lockLogin(); }
+function submitPw()   { const v=document.getElementById('pw-input').value; if(v===ADMIN_PASSWORD){document.getElementById('pwo').classList.remove('open');unlockLogin();}else{document.getElementById('pw-err').textContent='密碼錯誤';document.getElementById('pw-input').value='';document.getElementById('pw-input').focus();} }
+function confirmLogin(){ if(!pendLeader)return; curLeader=pendLeader; localStorage.setItem('curLeader',curLeader); document.getElementById('ls').classList.add('hidden'); applyChip(); showAdminNav(); toast(curLeader==='__admin__'?'🛡️ 管理者模式':'歡迎，'+lName(curLeader)); }
+function applyChip()  { const c=document.getElementById('user-chip'),l=document.getElementById('chip-label'); if(!c)return; if(curLeader==='__admin__'){c.classList.add('admin');l.textContent='🛡️ 管理者';}else{c.classList.remove('admin');l.textContent=lName(curLeader)||'—';} }
+function showAdminNav(){ 
+  document.getElementById('nav-settings').classList.toggle('visible',curLeader==='__admin__'); 
+  document.getElementById('btn-save-bundle')?.classList.toggle('visible', curLeader==='__admin__');
+}
+function switchUser() { if(!confirm('切換身份？'))return; localStorage.removeItem('curLeader'); curLeader=pendLeader=null; lockLogin(); document.querySelectorAll('.lbtn').forEach(b=>b.classList.remove('sel')); document.getElementById('nav-settings').classList.remove('visible'); renderLoginBtns(); document.getElementById('ls').classList.remove('hidden'); }
+
+// ══ NAV ══════════════════════════════════════════════
+function goPage(p,btn){
+  document.querySelectorAll('.page').forEach(e=>e.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(e=>e.classList.remove('active'));
+  document.getElementById('page-'+p).classList.add('active');
+  if(btn) btn.classList.add('active');
+  if(p==='board')     renderKanban();
+  if(p==='list')      renderList();
+  if(p==='dashboard') renderDashboard();
+  if(p==='dispatch')  renderToday();
+  if(p==='settings')  renderSettings();
+  if(p==='bundle')    renderBundlePage('');
+  if(p==='teamhours') renderTeamHours();
+}
+
+// ══ PROJECT PICK ══════════════════════════════════════
+function pickProj(name){
+  if(!name) return;
+  const p = pBundle(name);
+  if(p){
+    document.getElementById('f-hours').value = p.hours||0;
+    document.getElementById('f-rev').value   = p.revHours||0;
+    document.getElementById('f-comm').value  = p.commHours||0;
+    document.getElementById('f-meet').value  = p.meetHours||0;
+    const tot = bundleTotal(p);
+    const monthly = tot*(p.qty||0);
+    document.getElementById('bundle-ref').textContent =
+      `標準包：製作${p.hours||0}h + 反修${p.revHours||0}h + 溝通${p.commHours||0}h + 會議${p.meetHours||0}h = ${tot}h/單　每月${p.qty||0}單 × ${tot}h = ${monthly.toFixed(1)}h/月`;
+    document.getElementById('hours-panel').style.display='block';
+    updateTotalDisplay();
+  }
+}
+
+function updateTotalDisplay(){
+  const h=parseFloat(document.getElementById('f-hours').value)||0;
+  const r=parseFloat(document.getElementById('f-rev').value)||0;
+  const c=parseFloat(document.getElementById('f-comm').value)||0;
+  const m=parseFloat(document.getElementById('f-meet').value)||0;
+  document.getElementById('f-total-display').textContent=(h+r+c+m).toFixed(1)+' hr';
+}
+['f-hours','f-rev','f-comm','f-meet'].forEach(id=>{
+  document.getElementById(id).addEventListener('input',updateTotalDisplay);
+});
+
+// ══ DISPATCH ══════════════════════════════════════════
+function clearForm(){
+  ['f-hours','f-rev','f-comm','f-meet','f-note'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
+  document.getElementById('f-subject').value='';
+  document.getElementById('f-project').selectedIndex=0;
+  document.getElementById('f-designer').selectedIndex=0;
+  document.getElementById('hours-panel').style.display='none';
+  document.getElementById('f-total-display').textContent='0 hr';
+  document.getElementById('bundle-ref').textContent='';
+}
+function submitDispatch(){
+  const subject  = document.getElementById('f-subject').value.trim();
+  const project  = document.getElementById('f-project').value;
+  const designer = document.getElementById('f-designer').value;
+  const due      = document.getElementById('f-due').value;
+  if(!subject||!project||!designer||!due){toast('⚠ 請填寫必填欄位');return;}
+  const h  = parseFloat(document.getElementById('f-hours').value)||0;
+  const r  = parseFloat(document.getElementById('f-rev').value)||0;
+  const c  = parseFloat(document.getElementById('f-comm').value)||0;
+  const mt = parseFloat(document.getElementById('f-meet').value)||0;
+  const mail = {
+    id:genId(), subject, project, designer, leader:curLeader||'—', due_date:due,
+    hours:h, revHours:r, commHours:c, meetHours:mt,
+    note:document.getElementById('f-note').value,
+    status:'pending', revision_count:0, error_count:0, dl_miss:false,
+    created_at:new Date().toISOString()
+  };
+  mails.unshift(mail);
+  saveMails();       // → Firebase → 所有裝置即時更新
+  clearForm();
+  toast('✓ 派單成功：'+mail.id);
+}
+function renderToday(){
+  const tm = mails.filter(m=>isToday(m.created_at));
+  document.getElementById('today-count').textContent = tm.length;
+  const tb = document.getElementById('today-tbody');
+  tb.innerHTML = tm.length ? tm.map(m=>`<tr>
+    <td class="mid">${m.id}</td>
+    <td class="sc" style="cursor:pointer" onclick="openMo('${m.id}')">${m.subject}</td>
+    <td>${m.project}</td><td>${m.designer}</td>
+    <td class="mid">${m.hours||0}</td><td class="mid">${m.revHours||0}</td><td class="mid">${m.commHours||0}</td><td class="mid">${m.meetHours||0}</td>
+    <td class="mid" style="color:var(--accent)">${totalH(m)}</td>
+    <td>${m.due_date}</td><td>${bHtml(m.status)}</td>
+    <td style="display:flex;gap:6px;"><button class="btn btn-secondary btn-sm" onclick="openEdit('${m.id}')">編輯</button><button class="btn btn-danger btn-sm" onclick="deleteMail('${m.id}')">刪除</button></td>
+  </tr>`).join('') : '<tr><td colspan="12" class="empty">今日尚無派單</td></tr>';
+}
+
+// ══ KANBAN ════════════════════════════════════════════
+function renderKanban(){
+  const f = document.getElementById('kanban-filter').value;
+  const data = f ? mails.filter(m=>m.designer===f) : mails;
+  ['pending','wip','done','revision','closed'].forEach(col=>{
+    const items = data.filter(m=>m.status===col);
+    document.getElementById('kc-'+col).textContent = items.length;
+    document.getElementById('k-'+col).innerHTML = items.length ? items.map(m=>`
+      <div class="kcard" onclick="openMo('${m.id}')">
+        <div class="kid">${m.id}${pastDue(m)?' <span style="color:var(--red)">⚠</span>':''}</div>
+        <div class="ksub">${m.subject}</div>
+        <div class="kmeta"><span class="dtag">${m.designer}</span>
+          <div style="display:flex;gap:6px;align-items:center;">
+            ${m.dl_miss?'<span class="miss-dot"></span>':''}
+            ${m.revision_count?`<span style="font-family:var(--mono);font-size:10px;color:var(--amber)">R${m.revision_count}</span>`:''}
+            <span style="font-family:var(--mono);font-size:10px;color:var(--text3)">${totalH(m)}h</span>
+          </div>
+        </div>
+      </div>`).join('') : '<div style="padding:8px 4px;font-size:12px;color:var(--text3);text-align:center">—</div>';
+  });
+}
+
+// ══ LIST ══════════════════════════════════════════════
+function lsSearch(v){lsS=v;renderList();}
+function lsStatus(v){lsSt=v;renderList();}
+function lsDesigner(v){lsDes=v;renderList();}
+function renderList(){
+  let d = [...mails];
+  if(lsS){const q=lsS.toLowerCase();d=d.filter(m=>m.subject.toLowerCase().includes(q)||m.id.includes(q));}
+  if(lsSt) d=d.filter(m=>m.status===lsSt);
+  if(lsDes) d=d.filter(m=>m.designer===lsDes);
+  const tb = document.getElementById('list-tbody');
+  tb.innerHTML = d.length ? d.map(m=>`<tr>
+    <td class="mid">${m.id}</td><td class="sc" title="${m.subject}">${m.subject}</td><td>${m.project}</td>
+    <td>${m.designer}</td><td>${lName(m.leader)}</td>
+    <td class="mid">${m.hours||0}</td><td class="mid">${m.revHours||0}</td><td class="mid">${m.commHours||0}</td><td class="mid">${m.meetHours||0}</td>
+    <td class="mid" style="color:var(--accent)">${totalH(m)}</td>
+    <td style="${pastDue(m)?'color:var(--red)':''}">${m.due_date}</td>
+    <td>${bHtml(m.status)}</td>
+    <td>${pill(m.revision_count,'r')}</td><td>${pill(m.error_count,'e')}</td>
+    <td>${dlH(m.dl_miss)}</td>
+    <td><button class="btn btn-secondary btn-sm" onclick="openMo('${m.id}')">更新</button></td>
+    <td><button class="btn btn-danger btn-sm" onclick="deleteMail('${m.id}')">刪除</button></td>
+  </tr>`).join('') : '<tr><td colspan="17" class="empty">無符合資料</td></tr>';
+}
+
+// ══ DASHBOARD ═════════════════════════════════════════
+function chPeriod(v){dashP=v;renderDashboard();}
+function getDash(){
+  const now=new Date();
+  return mails.filter(m=>{
+    if(dashP==='all')return true;
+    const d=new Date(m.created_at);
+    if(dashP==='week'){const w=new Date(now);w.setDate(now.getDate()-now.getDay());return d>=w;}
+    return d.getMonth()===now.getMonth()&&d.getFullYear()===now.getFullYear();
+  });
+}
+function renderDashboard(){
+  const data=getDash();
+  document.getElementById('d-total').textContent=data.length;
+  document.getElementById('d-hours').textContent=data.reduce((s,m)=>s+totalH(m),0).toFixed(1);
+  document.getElementById('d-miss').textContent=data.filter(m=>m.dl_miss).length;
+  document.getElementById('d-errors').textContent=data.reduce((s,m)=>s+m.error_count,0);
+  const hTypes=[{key:'hours',label:'製作',color:'var(--accent)'},{key:'revHours',label:'反修',color:'var(--amber)'},{key:'commHours',label:'溝通',color:'var(--green)'},{key:'meetHours',label:'會議',color:'var(--purple)'}];
+  const maxH=Math.max(1,...hTypes.map(t=>data.reduce((s,m)=>s+(m[t.key]||0),0)));
+  document.getElementById('hours-breakdown').innerHTML=hTypes.map(t=>{
+    const v=data.reduce((s,m)=>s+(m[t.key]||0),0);
+    const pct=Math.round(v/maxH*100);
+    return`<div class="bar-row"><span class="bar-name">${t.label}</span><div class="bar-track"><div class="bar-fill" style="width:${pct||2}%;background:${t.color}">${v>0?`<span>${v.toFixed(1)}h</span>`:''}</div></div></div>`;
+  }).join('');
+  const revMax=Math.max(1,...designers.map(d=>data.filter(m=>m.designer===d).reduce((s,m)=>s+m.revision_count,0)));
+  document.getElementById('revision-chart').innerHTML=designers.filter(d=>data.some(m=>m.designer===d)).map(d=>{
+    const items=data.filter(m=>m.designer===d);
+    const v=items.reduce((s,m)=>s+m.revision_count,0);
+    const pct=Math.round(v/revMax*100);
+    return`<div class="bar-row"><span class="bar-name">${d}</span><div class="bar-track"><div class="bar-fill" style="width:${pct||2}%;background:var(--amber)">${v?`<span>${v}</span>`:''}</div></div></div>`;
+  }).join('');
+  const projNames=[...new Set(data.map(m=>m.project))].sort();
+  document.getElementById('proj-hours-tbody').innerHTML=projNames.length?projNames.map(pn=>{
+    const items=data.filter(m=>m.project===pn);
+    const ah=items.reduce((s,m)=>s+(m.hours||0),0);
+    const ar=items.reduce((s,m)=>s+(m.revHours||0),0);
+    const ac=items.reduce((s,m)=>s+(m.commHours||0),0);
+    const am=items.reduce((s,m)=>s+(m.meetHours||0),0);
+    const atot=+(ah+ar+ac+am).toFixed(1);
+    const pb=pBundle(pn);
+    const std=pb?bundleTotal(pb):null;
+    const diff=std!==null?(atot/items.length-std).toFixed(2):null;
+    const diffColor=diff===null?'var(--text3)':parseFloat(diff)>0?'var(--red)':parseFloat(diff)<0?'var(--green)':'var(--text2)';
+    return`<tr><td>${pn}</td><td class="num">${items.length}</td><td class="num">${ah.toFixed(1)}</td><td class="num">${ar.toFixed(1)}</td><td class="num">${ac.toFixed(1)}</td><td class="num">${am.toFixed(1)}</td><td class="num" style="color:var(--accent)">${atot}</td><td class="std">${std!==null?std+'h':'—'}</td><td class="num" style="color:${diffColor}">${diff!==null?(parseFloat(diff)>0?'+':'')+diff+'h':'—'}</td></tr>`;
+  }).join(''):'<tr><td colspan="9" class="empty">無資料</td></tr>';
+  document.getElementById('designer-tbody').innerHTML=designers.filter(d=>data.some(m=>m.designer===d)).map(d=>{
+    const items=data.filter(m=>m.designer===d);
+    const th=items.reduce((s,m)=>s+totalH(m),0);
+    const rev=items.reduce((s,m)=>s+m.revision_count,0);
+    const err=items.reduce((s,m)=>s+m.error_count,0);
+    const dl=items.filter(m=>m.dl_miss).length;
+    const cl=items.filter(m=>m.status==='closed').length;
+    return`<tr><td><strong>${d}</strong></td><td>${items.length}</td><td>${cl}</td><td style="font-family:var(--mono);font-size:12px;color:var(--accent)">${th.toFixed(1)}</td><td>${pill(rev,'r')}</td><td>${pill(err,'e')}</td><td>${dl?`<span class="ep">${dl}</span>`:'<span class="zp">0</span>'}</td><td style="font-family:var(--mono);font-size:12px">${items.length?Math.round(rev/items.length*100)+'%':'—'}</td></tr>`;
+  }).join('');
+}
+
+// ══ MAIL MODAL ════════════════════════════════════════
+function openMo(id){
+  const m=mails.find(x=>x.id===id); if(!m)return; moMailId=id;
+  const isAdmin=curLeader==='__admin__';
+  const lOpts=leaders.map(l=>`<option value="${l.id}"${m.leader===l.id?'selected':''}>${l.name}</option>`).join('');
+  const leaderField=isAdmin
+    ?`<div class="df"><div class="dl">負責組長 <span class="ab">🛡️ 可編輯</span></div><select id="mo-leader" style="margin-top:2px">${lOpts}</select></div>`
+    :`<div class="df"><div class="dl">負責組長</div><div class="lro"><span style="opacity:.5;font-size:11px">🔒</span>${lName(m.leader)}</div></div>`;
+  document.getElementById('mo-id').innerHTML=id+(isAdmin?' <span class="ab">🛡️</span>':'');
+  document.getElementById('mo-detail').innerHTML=`
+    <div class="df"><div class="dl">主旨</div><div class="dv">${m.subject}</div></div>
+    <div class="df"><div class="dl">專案</div><div class="dv">${m.project}</div></div>
+    <div class="df"><div class="dl">設計師</div><div class="dv">${m.designer}</div></div>
+    ${leaderField}
+    <div class="df"><div class="dl">截止日</div><div class="dv" style="${pastDue(m)?'color:var(--red)':''}">${m.due_date}${pastDue(m)?' ⚠':''}</div></div>
+    <div class="df"><div class="dl">建立時間</div><div class="dv" style="font-size:12px">${new Date(m.created_at).toLocaleString('zh-TW')}</div></div>`;
+  document.getElementById('mo-hours').innerHTML=[
+    {label:'製作',val:m.hours||0,color:''},{label:'反修',val:m.revHours||0,color:'color:var(--amber)'},
+    {label:'溝通',val:m.commHours||0,color:'color:var(--green)'},{label:'會議',val:m.meetHours||0,color:'color:var(--purple)'},
+    {label:'總工時',val:totalH(m),color:'color:var(--accent)'}
+  ].map(x=>`<div style="text-align:center"><div style="font-size:10px;color:var(--text3);margin-bottom:4px">${x.label}</div><div style="font-size:16px;font-weight:500;${x.color}">${typeof x.val==='number'?x.val.toFixed(1):x.val}</div></div>`).join('');
+  document.getElementById('mo-status').value=m.status;
+  document.getElementById('mo-rv').textContent=m.revision_count;
+  document.getElementById('mo-er').textContent=m.error_count;
+  document.getElementById('mo-dl').checked=m.dl_miss;
+  document.getElementById('mo-note').value=m.note||'';
+  document.getElementById('mail-modal').classList.add('open');
+}
+function closeMo(){document.getElementById('mail-modal').classList.remove('open');moMailId=null;}
+function deleteMail(id){
+  const m=mails.find(x=>x.id===id);
+  if(!m)return;
+  if(!confirm(`確定刪除「${m.subject}」？`))return;
+  mails=mails.filter(x=>x.id!==id);
+  saveMails();
+  closeMo();
+  toast('✓ 已刪除');
+}
+function adj(type,d){const k=type==='rv'?'mo-rv':'mo-er';const el=document.getElementById(k);el.textContent=Math.max(0,parseInt(el.textContent)+d);}
+function saveMo(){
+  const m=mails.find(x=>x.id===moMailId);if(!m)return;
+  m.status=document.getElementById('mo-status').value;
+  m.revision_count=parseInt(document.getElementById('mo-rv').textContent);
+  m.error_count=parseInt(document.getElementById('mo-er').textContent);
+  m.dl_miss=document.getElementById('mo-dl').checked;
+  m.note=document.getElementById('mo-note').value;
+  if(curLeader==='__admin__'){const s=document.getElementById('mo-leader');if(s)m.leader=s.value;}
+  saveMails();
+  closeMo();
+  toast('✓ 已更新 '+moMailId);
+}
+function updateWip(){document.getElementById('wip-count').textContent=mails.filter(m=>m.status==='wip').length;}
+
+// ══ EDIT MODAL（編輯派單完整欄位）════════════════════════
+let editMailId = null;
+
+function openEdit(id){
+  const m = mails.find(x=>x.id===id); if(!m) return;
+  editMailId = id;
+
+  // 填充下拉選單
+  const dOpts = designers.map(d=>`<option${d===m.designer?' selected':''}>${d}</option>`).join('');
+  document.getElementById('edit-designer').innerHTML = '<option value="">— 選擇設計師 —</option>' + dOpts;
+
+  const pOpts = projects.map(p=>`<option value="${p.name}"${p.name===m.project?' selected':''}>${p.name}　${bundleTotal(p)}h/單</option>`).join('');
+  document.getElementById('edit-project').innerHTML = '<option value="">— 選擇專案 —</option>' + pOpts;
+
+  // 填充欄位值
+  document.getElementById('edit-mo-id').textContent  = '✏️ 編輯派單 ' + id;
+  document.getElementById('edit-subject').value      = m.subject;
+  document.getElementById('edit-due').value          = m.due_date;
+  document.getElementById('edit-status').value       = m.status;
+  document.getElementById('edit-hours').value        = m.hours||0;
+  document.getElementById('edit-rev').value          = m.revHours||0;
+  document.getElementById('edit-comm').value         = m.commHours||0;
+  document.getElementById('edit-meet').value         = m.meetHours||0;
+  document.getElementById('edit-note').value         = m.note||'';
+  updateEditTotal();
+  document.getElementById('edit-modal').classList.add('open');
+}
+
+function closeEdit(){
+  document.getElementById('edit-modal').classList.remove('open');
+  editMailId = null;
+}
+
+function updateEditTotal(){
+  const h = parseFloat(document.getElementById('edit-hours').value)||0;
+  const r = parseFloat(document.getElementById('edit-rev').value)||0;
+  const c = parseFloat(document.getElementById('edit-comm').value)||0;
+  const mt= parseFloat(document.getElementById('edit-meet').value)||0;
+  document.getElementById('edit-total-display').textContent = (h+r+c+mt).toFixed(1)+' hr';
+}
+
+function editPickProj(name){
+  if(!name) return;
+  const p = pBundle(name);
+  if(p){
+    document.getElementById('edit-hours').value = p.hours||0;
+    document.getElementById('edit-rev').value   = p.revHours||0;
+    document.getElementById('edit-comm').value  = p.commHours||0;
+    document.getElementById('edit-meet').value  = p.meetHours||0;
+    updateEditTotal();
+  }
+}
+
+function saveEdit(){
+  const m = mails.find(x=>x.id===editMailId); if(!m) return;
+  const subject  = document.getElementById('edit-subject').value.trim();
+  const project  = document.getElementById('edit-project').value;
+  const designer = document.getElementById('edit-designer').value;
+  const due      = document.getElementById('edit-due').value;
+  if(!subject||!project||!designer||!due){ toast('⚠ 請填寫必填欄位'); return; }
+  m.subject  = subject;
+  m.project  = project;
+  m.designer = designer;
+  m.due_date = due;
+  m.status   = document.getElementById('edit-status').value;
+  m.hours    = parseFloat(document.getElementById('edit-hours').value)||0;
+  m.revHours = parseFloat(document.getElementById('edit-rev').value)||0;
+  m.commHours= parseFloat(document.getElementById('edit-comm').value)||0;
+  m.meetHours= parseFloat(document.getElementById('edit-meet').value)||0;
+  m.note     = document.getElementById('edit-note').value;
+  saveMails();
+  closeEdit();
+  toast('✓ 派單已更新：' + editMailId);
+}
+
+
+function renderBundlePage(q){
+  const isAdmin = curLeader==='__admin__';
+  const list = q ? projects.filter(p=>p.name.toLowerCase().includes(q.toLowerCase())) : projects;
+  document.getElementById('bundle-add-row').style.display = isAdmin ? 'block' : 'none';
+  document.getElementById('bundle-summary').innerHTML=`
+    <div class="stat-card"><div class="stat-label">專案數量</div><div class="stat-value sv-blue">${projects.length}</div><div class="stat-sub">個</div></div>`;
+  document.getElementById('bundle-tbody').innerHTML = list.length ? list.map(p=>{
+    const ri = projects.indexOf(p);
+    const tot = bundleTotal(p);
+    if(isAdmin){
+      return`<tr>
+        <td><input type="text" value="${p.name}" id="bname-${ri}" style="min-width:160px;font-size:13px;font-family:var(--sans);"></td>
+        <td><input type="number" value="${p.hours||0}" id="bh-${ri}" min="0" step="0.5" style="width:72px;" oninput="liveBundleRow(${ri})"></td>
+        <td><input type="number" value="${p.revHours||0}" id="br-${ri}" min="0" step="0.5" style="width:72px;" oninput="liveBundleRow(${ri})"></td>
+        <td><input type="number" value="${p.commHours||0}" id="bc-${ri}" min="0" step="0.5" style="width:72px;" oninput="liveBundleRow(${ri})"></td>
+        <td><input type="number" value="${p.extRevHours||0}" id="bex-${ri}" min="0" step="0.5" style="width:72px;" oninput="liveBundleRow(${ri})"></td>
+        <td class="calc" id="btot-${ri}">${tot}h</td>
+        <td><button class="btn btn-danger btn-sm" onclick="deleteBundleProj(${ri})">刪除</button></td>
+      </tr>`;
+    } else {
+      return`<tr>
+        <td style="font-weight:500">${p.name}</td>
+        <td class="calc">${p.hours||0}</td>
+        <td class="calc">${p.revHours||0}</td>
+        <td class="calc">${p.commHours||0}</td>
+        <td class="calc">${p.extRevHours||0}</td>
+        <td class="calc">${tot}h</td>
+        <td></td>
+      </tr>`;
+    }
+  }).join('') : '<tr><td colspan="7" class="empty">無符合專案</td></tr>';
+}
+
+function liveBundleRow(ri){
+  const h=parseFloat(document.getElementById('bh-'+ri)?.value)||0;
+  const r=parseFloat(document.getElementById('br-'+ri)?.value)||0;
+  const c=parseFloat(document.getElementById('bc-'+ri)?.value)||0;
+  const ex=parseFloat(document.getElementById('bex-'+ri)?.value)||0;
+  const el=document.getElementById('btot-'+ri);
+  if(el) el.textContent=(+(h+r+c+ex).toFixed(2))+'h';
+}
+
+// 管理者儲存所有工時彙整變更 → 推送到 Firebase
+function saveBundleEdits(){
+  projects.forEach((p, ri) => {
+    const nameEl = document.getElementById('bname-'+ri);
+    if(!nameEl) return;
+    p.name       = nameEl.value.trim() || p.name;
+    p.hours      = parseFloat(document.getElementById('bh-'+ri)?.value)||0;
+    p.revHours   = parseFloat(document.getElementById('br-'+ri)?.value)||0;
+    p.commHours  = parseFloat(document.getElementById('bc-'+ri)?.value)||0;
+    p.extRevHours= parseFloat(document.getElementById('bex-'+ri)?.value)||0;
+  });
+  saveP();
+  populateSelects();
+  toast('✓ 已儲存並同步至所有裝置');
+}
+
+function deleteBundleProj(ri){
+  if(!confirm('確定刪除「'+projects[ri].name+'」？'))return;
+  projects.splice(ri,1);
+  saveP();
+  populateSelects();
+  renderBundlePage('');
+  toast('✓ 已刪除');
+}
+
+function addBundleProj(){
+  const name=document.getElementById('bn-name').value.trim();
+  if(!name){toast('⚠ 請輸入專案名稱');return;}
+  if(projects.find(p=>p.name===name)){toast('⚠ 專案已存在');return;}
+  projects.push({
+    name,
+    pos:'', hours:parseFloat(document.getElementById('bn-h').value)||0,
+    revHours:parseFloat(document.getElementById('bn-r').value)||0,
+    commHours:parseFloat(document.getElementById('bn-c').value)||0,
+    extRevHours:parseFloat(document.getElementById('bn-ex').value)||0,
+    meetHours:0, level:'', group:'', qty:0, defaultSubjects:[]
+  });
+  saveP();
+  populateSelects();
+  ['bn-name','bn-h','bn-r','bn-c','bn-ex'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
+  renderBundlePage('');
+  toast('✓ 已新增並同步：'+name);
+}
+
+// ── 貼上匯入 ──────────────────────────────────────────
+let importParsed = [];
+function parsePasteImport(){
+  const raw=document.getElementById('paste-import-area').value.trim();
+  if(!raw){toast('⚠ 請先貼上資料');return;}
+  const lines=raw.split(/\r?\n/).map(l=>l.trimEnd()).filter(l=>l.trim());
+  if(lines.length<2){toast('⚠ 至少需要標題列+一列資料');return;}
+  const dataLines=lines.slice(1);
+  importParsed=[];let skipped=0;
+  const parseNum=s=>{if(!s)return 0;const clean=String(s).replace(/,(?=\d{3})/g,'').replace(/[^\d.]/g,'');return parseFloat(clean)||0;};
+  dataLines.forEach(line=>{
+    const cols=line.split('\t');
+    const name=(cols[0]||'').trim().replace(/\r/g,'');
+    if(!name){skipped++;return;}
+    const make=parseNum(cols[1]),inRev=parseNum(cols[2]),comm=parseNum(cols[3]),extRev=parseNum(cols[4]);
+    importParsed.push({name,make,inRev,extRev,comm,total:+(make+inRev+comm+extRev).toFixed(2)});
+  });
+  if(!importParsed.length){document.getElementById('import-status').textContent='⚠ 解析出 0 筆';return;}
+  document.getElementById('import-preview-tbody').innerHTML=importParsed.map((r,i)=>`
+    <tr style="${i%2===0?'':'background:rgba(255,255,255,.02)'}">
+      <td>${r.name}</td><td class="mid">${r.make}</td><td class="mid">${r.inRev}</td><td class="mid">${r.comm}</td><td class="mid">${r.extRev}</td><td class="mid" style="color:var(--accent)">${r.total}</td>
+    </tr>`).join('');
+  document.getElementById('import-preview').style.display='block';
+  document.getElementById('import-status').textContent=`解析到 ${importParsed.length} 筆${skipped?`，跳過 ${skipped} 筆`:''}`;
+}
+function confirmPasteImport(){
+  if(!importParsed.length){toast('⚠ 沒有資料可匯入');return;}
+  const overwrite=document.getElementById('import-overwrite').checked;
+  let added=0,updated=0,dup=0;
+  importParsed.forEach(r=>{
+    const existing=projects.findIndex(p=>p.name===r.name);
+    const entry={level:'',group:'',name:r.name,pos:'',hours:r.make,revHours:r.inRev,commHours:r.comm,meetHours:0,extRevHours:r.extRev,qty:0,defaultSubjects:[]};
+    if(existing>=0){if(overwrite){projects[existing]=entry;updated++;}else dup++;}
+    else{projects.push(entry);added++;}
+  });
+  saveP();populateSelects();renderBundlePage('');cancelImport();
+  toast(`✓ 匯入完成：新增 ${added} 筆，更新 ${updated} 筆${dup?`，略過 ${dup} 筆`:''}`);}
+function cancelImport(){document.getElementById('import-preview').style.display='none';document.getElementById('import-status').textContent='';importParsed=[];}
+
+// ══ SETTINGS ══════════════════════════════════════════
+function renderSettings(){
+  document.getElementById('leaders-list').innerHTML=leaders.map((l,i)=>`
+    <div class="irow">
+      <span style="font-family:var(--mono);font-size:11px;color:var(--text3);width:28px;flex-shrink:0">ID-${l.id}</span>
+      <input type="text" value="${l.name}" id="ln-${i}">
+      <button class="btn btn-primary btn-sm" onclick="saveLeader(${i})">儲存</button>
+    </div>`).join('');
+  document.getElementById('d-count').textContent=designers.length+' 位';
+  document.getElementById('designers-list').innerHTML=designers.map((d,i)=>`
+    <div class="irow"><span class="ilabel">${d}</span><button class="btn btn-danger btn-sm" onclick="removeDes(${i})">刪除</button></div>`).join('');
+}
+function saveLeader(i){
+  const el=document.getElementById('ln-'+i);
+  if(!el)return;
+  const v=el.value.trim();
+  if(!v){toast('⚠ 不得為空');return;}
+  leaders[i].name=v;
+  saveL();   // → Firebase → 所有裝置即時更新
+  applyChip();
+  toast('✓ 組長名稱已更新：'+v);
+}
+function addDesigner(){
+  const v=document.getElementById('new-d').value.trim();
+  if(!v){toast('⚠ 請輸入姓名');return;}
+  if(designers.includes(v)){toast('⚠ 已存在');return;}
+  designers.push(v);
+  saveD();   // → Firebase → 所有裝置即時更新
+  document.getElementById('new-d').value='';
+  toast('✓ 已新增：'+v);
+}
+function removeDes(i){
+  if(!confirm('確定刪除「'+designers[i]+'」？'))return;
+  designers.splice(i,1);
+  saveD();
+  toast('✓ 已刪除');
+}
+
+// ══ TEAM HOURS ════════════════════════════════════════
+function thGetRange(){
+  const mode=document.getElementById('th-period').value;
+  if(mode==='week'){
+    const now=new Date(),day=now.getDay();
+    const mon=new Date(now);mon.setDate(now.getDate()-(day===0?6:day-1));
+    const sun=new Date(mon);sun.setDate(mon.getDate()+6);
+    const fmt=d=>d.toISOString().slice(0,10);
+    return{from:fmt(mon),to:fmt(sun),label:`${fmt(mon)} ～ ${fmt(sun)}（本週）`};
+  } else {
+    const from=document.getElementById('th-date-from').value,to=document.getElementById('th-date-to').value;
+    return{from,to,label:from&&to?`${from} ～ ${to}`:'請選擇日期範圍'};
+  }
+}
+function thSwitchMode(val){
+  document.getElementById('th-custom-range').style.display=val==='custom'?'flex':'none';
+  if(val==='week')renderTeamHours();
+}
+function renderTeamHours(){
+  const{from,to,label}=thGetRange();
+  document.getElementById('th-range-label').textContent=label;
+  const data=mails.filter(m=>{const d=m.created_at?m.created_at.slice(0,10):'';return(!from||d>=from)&&(!to||d<=to);});
+  document.getElementById('th-teams').innerHTML=leaders.map((leader,li)=>{
+    const leaderMails=data.filter(m=>m.leader===leader.id);
+    const desMap={};
+    leaderMails.forEach(m=>{if(!m.designer)return;if(!desMap[m.designer])desMap[m.designer]=[];desMap[m.designer].push(m);});
+    const teamTotal=leaderMails.reduce((s,m)=>s+totalH(m),0);
+    const designerNames=Object.keys(desMap).sort();
+    const colors=['var(--accent)','var(--green)','var(--amber)','var(--purple)'];
+    const ci=li%colors.length;
+    const rowsHtml=designerNames.length?designerNames.map(dName=>{
+      const dMails=desMap[dName],dTotal=dMails.reduce((s,m)=>s+totalH(m),0);
+      const dMake=dMails.reduce((s,m)=>s+(m.hours||0),0),dRev=dMails.reduce((s,m)=>s+(m.revHours||0),0);
+      const dComm=dMails.reduce((s,m)=>s+(m.commHours||0),0),dMeet=dMails.reduce((s,m)=>s+(m.meetHours||0),0);
+      const uid=`${leader.id}-${dName.replace(/\s/g,'_')}`;
+      const mailChips=dMails.map(m=>`<span class="th-mail-chip"><span class="badge ${SB[m.status]}" style="padding:1px 5px;font-size:9px;gap:3px">${SL[m.status]}</span>${m.subject.length>18?m.subject.slice(0,18)+'…':m.subject}</span>`).join('');
+      return`<div class="th-designer-row">
+        <div class="th-designer-main" onclick="thToggle('${uid}')">
+          <span class="th-designer-name"><span class="th-expand-icon" id="icon-${uid}">▼</span>${dName}<span style="font-family:var(--mono);font-size:10px;color:var(--text3)">${dMails.length}單</span></span>
+          <span class="th-designer-hrs${dTotal===0?' zero':''}">${dTotal.toFixed(1)}h</span>
+        </div>
+        <div class="th-detail" id="detail-${uid}">
+          <div class="th-detail-grid">
+            <div class="th-detail-item"><span class="th-detail-label">製作</span><span class="th-detail-val">${dMake.toFixed(1)}h</span></div>
+            <div class="th-detail-item"><span class="th-detail-label">反修</span><span class="th-detail-val">${dRev.toFixed(1)}h</span></div>
+            <div class="th-detail-item"><span class="th-detail-label">溝通</span><span class="th-detail-val">${dComm.toFixed(1)}h</span></div>
+            <div class="th-detail-item"><span class="th-detail-label">會議</span><span class="th-detail-val">${dMeet.toFixed(1)}h</span></div>
+          </div>
+          <div class="th-detail-mails">${mailChips||'<span style="color:var(--text3);font-size:11px">—</span>'}</div>
+        </div>
+      </div>`;
+    }).join(''):`<div class="th-empty">本期無派單</div>`;
+    return`<div class="th-team-card"><div class="th-team-head" style="border-left:3px solid ${colors[ci]};"><span class="th-team-name" style="color:${colors[ci]}">${leader.name}</span><span class="th-team-total">${teamTotal.toFixed(1)}h</span></div>${rowsHtml}</div>`;
+  }).join('');
+}
+function thToggle(uid){
+  document.getElementById('detail-'+uid)?.classList.toggle('open');
+  document.getElementById('icon-'+uid)?.classList.toggle('open');
+}
+
+// ══ EXCEL 匯出 ════════════════════════════════════════
+function downloadExcel(filename,sheets){
+  let html=`<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="UTF-8"><!--[if gte mso 9]><xml><x:ExcelWorkbook><x:ExcelWorksheets>`;
+  sheets.forEach(s=>{html+=`<x:ExcelWorksheet><x:Name>${s.name}</x:Name><x:WorksheetOptions><x:DisplayGridlines/></x:WorksheetOptions></x:ExcelWorksheet>`;});
+  html+=`</x:ExcelWorksheets></x:ExcelWorkbook></xml><![endif]--></head><body>`;
+  sheets.forEach(s=>{
+    html+=`<table><tr><td colspan="${s.headers.length}" style="font-weight:bold;font-size:14px">${s.title}</td></tr><tr>${s.headers.map(h=>`<th>${h}</th>`).join('')}</tr>`;
+    s.rows.forEach(row=>{html+=`<tr>${row.map(c=>`<td>${c==null?'':c}</td>`).join('')}</tr>`;});
+    html+=`</table><br>`;
+  });
+  html+=`</body></html>`;
+  const blob=new Blob(['\uFEFF'+html],{type:'application/vnd.ms-excel;charset=utf-8'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=filename;a.click();URL.revokeObjectURL(a.href);
+}
+function exportDashboardExcel(){
+  const data=getDash();const dateStr=new Date().toISOString().slice(0,10);
+  const detailRows=data.map(m=>[m.id,m.subject,m.project,m.designer,lName(m.leader),m.due_date,SL[m.status]||m.status,m.hours||0,m.revHours||0,m.commHours||0,m.meetHours||0,totalH(m),m.revision_count||0,m.error_count||0,m.dl_miss?'是':'否',m.note||'']);
+  const desRows=designers.filter(d=>data.some(m=>m.designer===d)).map(d=>{const items=data.filter(m=>m.designer===d);const th=items.reduce((s,m)=>s+totalH(m),0);const rev=items.reduce((s,m)=>s+m.revision_count,0);const err=items.reduce((s,m)=>s+m.error_count,0);const dl=items.filter(m=>m.dl_miss).length;const cl=items.filter(m=>m.status==='closed').length;return[d,items.length,cl,th.toFixed(1),rev,err,dl,items.length?Math.round(rev/items.length*100)+'%':'—'];});
+  const projNames=[...new Set(data.map(m=>m.project))].sort();
+  const projRows=projNames.map(pn=>{const items=data.filter(m=>m.project===pn);const ah=items.reduce((s,m)=>s+(m.hours||0),0),ar=items.reduce((s,m)=>s+(m.revHours||0),0),ac=items.reduce((s,m)=>s+(m.commHours||0),0),am=items.reduce((s,m)=>s+(m.meetHours||0),0),atot=(ah+ar+ac+am).toFixed(1);const pb=pBundle(pn);const std=pb?bundleTotal(pb):'—';const diff=pb?(atot/items.length-bundleTotal(pb)).toFixed(2):'—';return[pn,items.length,ah.toFixed(1),ar.toFixed(1),ac.toFixed(1),am.toFixed(1),atot,std,diff];});
+  downloadExcel(`週報_${dateStr}.xls`,[
+    {name:'派單明細',title:'派單明細',headers:['ID','主旨','專案','設計師','組長','截止日','狀態','工時h','內審反修h','溝通h','會議h','總工時h','反修次','失誤次','DL miss','備註'],rows:detailRows},
+    {name:'設計師統計',title:'設計師統計',headers:['設計師','派單數','結案數','總工時h','反修次','失誤次','DL miss','反修率'],rows:desRows},
+    {name:'專案工時',title:'專案工時彙整',headers:['專案','派單數','工時h','內審反修h','溝通h','會議h','實際總工時','標準工時/單','差異'],rows:projRows},
+  ]);toast('✓ 匯出完成');
+}
+function exportTeamExcel(){
+  const{from,to,label}=thGetRange();const data=mails.filter(m=>{const d=m.created_at?m.created_at.slice(0,10):'';return(!from||d>=from)&&(!to||d<=to);});const dateStr=new Date().toISOString().slice(0,10);
+  const summaryRows=[];leaders.forEach(leader=>{const lMails=data.filter(m=>m.leader===leader.id);const desMap={};lMails.forEach(m=>{if(!m.designer)return;if(!desMap[m.designer])desMap[m.designer]=[];desMap[m.designer].push(m);});Object.keys(desMap).sort().forEach(dName=>{const dMails=desMap[dName];const dTotal=dMails.reduce((s,m)=>s+totalH(m),0),dMake=dMails.reduce((s,m)=>s+(m.hours||0),0),dRev=dMails.reduce((s,m)=>s+(m.revHours||0),0),dComm=dMails.reduce((s,m)=>s+(m.commHours||0),0),dMeet=dMails.reduce((s,m)=>s+(m.meetHours||0),0);summaryRows.push([leader.name,dName,dMails.length,dMake.toFixed(1),dRev.toFixed(1),dComm.toFixed(1),dMeet.toFixed(1),dTotal.toFixed(1)]);});});
+  const detailRows=data.map(m=>[lName(m.leader),m.designer,m.id,m.subject,m.project,SL[m.status]||m.status,m.created_at?m.created_at.slice(0,10):'',m.hours||0,m.revHours||0,m.commHours||0,m.meetHours||0,totalH(m)]);
+  downloadExcel(`小組工時_${dateStr}.xls`,[
+    {name:'小組總覽',title:`小組工時總覽（${label}）`,headers:['小組','設計師','派單數','工時h','內審反修h','溝通h','會議h','總工時h'],rows:summaryRows},
+    {name:'派單明細',title:'派單明細',headers:['小組','設計師','ID','主旨','專案','狀態','日期','工時h','內審反修h','溝通h','會議h','總工時h'],rows:detailRows},
+  ]);toast('✓ 匯出完成');
+}
+
+// ══ 備份 / 還原 ═══════════════════════════════════════
+function exportJSON(){
+  const data={version:1,exported_at:new Date().toISOString(),mails,leaders,designers,projects};
+  const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='mail-tracker-backup-'+new Date().toISOString().slice(0,10)+'.json';a.click();URL.revokeObjectURL(a.href);
+  toast('✓ 已匯出備份');
+}
+function importJSON(input){
+  const file=input.files[0];if(!file)return;
+  document.getElementById('import-file-name').textContent=file.name;
+  const reader=new FileReader();
+  reader.onload=e=>{
+    try{
+      const data=JSON.parse(e.target.result);
+      if(!data.version||!Array.isArray(data.mails)){toast('⚠ 檔案格式不正確');return;}
+      if(!confirm(`確定還原？\n備份時間：${new Date(data.exported_at).toLocaleString('zh-TW')}\n派單筆數：${data.mails.length} 筆\n⚠ 現有資料將全部被覆蓋`)){input.value='';document.getElementById('import-file-name').textContent='未選擇檔案';return;}
+      mails=data.mails||[];
+      leaders=data.leaders||DEFAULT_LEADERS;
+      designers=data.designers||[];
+      projects=(data.projects||[]).map(p=>({defaultSubjects:[],extRevHours:0,meetHours:0,qty:0,level:'',group:'',pos:'',...p}));
+      // 一次性全部寫入 Firebase，所有裝置都會更新
+      saveMails();saveL();saveD();saveP();
+      populateSelects();updateWip();renderToday();renderLoginBtns();renderSettings();
+      input.value='';document.getElementById('import-file-name').textContent='未選擇檔案';
+      toast('✓ 資料還原成功，共 '+mails.length+' 筆派單');
+    }catch(err){toast('⚠ 讀取失敗：'+err.message);}
+  };
+  reader.readAsText(file);
+}
+
+// ══ INIT ══════════════════════════════════════════════
+document.getElementById('f-due').valueAsDate = new Date(Date.now()+86400000);
+renderLoginBtns();
+
+if(curLeader){
+  document.getElementById('ls').classList.add('hidden');
+  applyChip();showAdminNav();pendLeader=curLeader;
+}
+</script>
+</body>
+</html>
